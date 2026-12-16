@@ -73,7 +73,33 @@ if (hasG && typeof ScrollTrigger !== "undefined") gsap.registerPlugin(ScrollTrig
 if (hasG && !reduce) document.documentElement.classList.add("js-gsap");
 const fotoOf = nm => (members.find(m => m.name === nm) || {}).foto;
 const avIcon = () => { const n = document.createElementNS("http://www.w3.org/2000/svg", "svg"); n.setAttribute("class", "usr"); n.setAttribute("viewBox", "0 0 24 24"); n.innerHTML = '<circle cx="12" cy="8" r="4.2"/><path d="M3.5 21c.6-4.6 4.2-7 8.5-7s7.9 2.4 8.5 7z"/>'; return n; };
-const avHTML = (src, alt) => src ? `<img src="${src}" alt="${alt}" loading="lazy" onerror="this.replaceWith(avIcon())">` : `<svg class="usr" viewBox="0 0 24 24"><circle cx="12" cy="8" r="4.2"/><path d="M3.5 21c.6-4.6 4.2-7 8.5-7s7.9 2.4 8.5 7z"/></svg>`;
+/* Buang pinggiran kosong (putih/hitam/transparan) dari foto anggota, lalu potong persegi */
+function trimFoto(img) {
+  if (img.dataset.trim) return;
+  img.dataset.trim = "1";
+  try {
+    const k = Math.min(1, 600 / Math.max(img.naturalWidth, img.naturalHeight));
+    const w = Math.round(img.naturalWidth * k), h = Math.round(img.naturalHeight * k);
+    const cv = document.createElement("canvas"); cv.width = w; cv.height = h;
+    const cx = cv.getContext("2d"); cx.drawImage(img, 0, 0, w, h);
+    const d = cx.getImageData(0, 0, w, h).data;
+    const blank = i => d[i + 3] < 20 || Math.min(d[i], d[i + 1], d[i + 2]) > 240 || Math.max(d[i], d[i + 1], d[i + 2]) < 15;
+    const empty = (n, at) => { let c = 0; for (let j = 0; j < n; j++) if (blank(at(j) * 4)) c++; return c / n > .97; };
+    const row = y => empty(w, x => y * w + x), col = x => empty(h, y => y * w + x);
+    let t = 0, b = h - 1, l = 0, r = w - 1;
+    while (t < b && row(t)) t++;
+    while (b > t && row(b)) b--;
+    while (l < r && col(l)) l++;
+    while (r > l && col(r)) r--;
+    if (t + l + (h - 1 - b) + (w - 1 - r) < 4) return; // tidak ada sisa kosong
+    const bw = r - l + 1, bh = b - t + 1, side = Math.min(bw, bh);
+    if (side < 40) return;
+    const out = document.createElement("canvas"); out.width = out.height = side;
+    out.getContext("2d").drawImage(cv, l + (bw - side) / 2, t + (bh - side) * .2, side, side, 0, 0, side, side);
+    img.src = out.toDataURL("image/png");
+  } catch (e) { /* dibuka lewat file:// -> canvas diblokir, foto tampil apa adanya */ }
+}
+const avHTML = (src, alt) => src ? `<img src="${src}" alt="${alt}" loading="lazy" onload="trimFoto(this)" onerror="this.replaceWith(avIcon())">` : `<svg class="usr" viewBox="0 0 24 24"><circle cx="12" cy="8" r="4.2"/><path d="M3.5 21c.6-4.6 4.2-7 8.5-7s7.9 2.4 8.5 7z"/></svg>`;
 const gl = g => g === "L" ? "Laki-laki" : "Perempuan";
 const igLink = INSTAGRAM_URL || (INSTAGRAM_USERNAME ? "https://instagram.com/" + INSTAGRAM_USERNAME : "https://www.instagram.com/");
 const icon = n => `<i data-lucide="${n}"></i>`;
